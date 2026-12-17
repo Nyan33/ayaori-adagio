@@ -46,7 +46,7 @@ python3 tools/pack.py build/Adagio.ayplug dist
 
 Set QT_ROOT to your Qt kit. The packaged editor intentionally contains no build-directory RPATH: it runs in the host's Qt environment. For a test with a standalone Qt kit, export LD_LIBRARY_PATH="$QT_ROOT/lib:$LD_LIBRARY_PATH" and QT_PLUGIN_PATH="$QT_ROOT/plugins" before running CTest. Use a fresh output directory for each ZIP.
 
-**Windows x64:** use Visual Studio 2022 and the win64_msvc2022_64 kit of Qt 6.8.3. See [.github/workflows/build.yml](.github/workflows/build.yml) for the exact PowerShell commands. For local builds, use a work disk with adequate space for the checkout, build and temporary files. With this project in its own repository, run *Actions → Adagio native preview → Run workflow* from the branch containing the workflow (GitHub requires the workflow on the default branch for manual dispatch). Pushes to develop also run the preview. The workflow tests both native packages and uploads artifacts, not tags or releases. It was prepared locally; native Windows verification is still required.
+**Windows x64:** use Visual Studio 2022 and the win64_msvc2022_64 kit of Qt 6.8.3. See [.github/workflows/build.yml](.github/workflows/build.yml) for the exact PowerShell commands. For local builds, use a work disk with adequate space for the checkout, build and temporary files. Use *Actions → Adagio native build and release → Run workflow* for a Windows MSVC/Qt preview. The preview never tags or publishes. A deliberate version bump in `release-version.txt` on `main` triggers the Linux release after native tests and checksum verification. Windows is not included in the release or setup catalog pending verification in the Studio host.
 
 ## Verification
 
