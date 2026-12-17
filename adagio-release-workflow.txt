@@ -1,0 +1,254 @@
+name: Adagio native build and release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [release-version.txt]
+permissions:
+  contents: read
+concurrency:
+  group: adagio-native-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.bundle.outputs.version }}
+      digest: ${{ steps.bundle.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Nyan33/ayaori-plugin-sdk
+          ref: 12a94ca7a45fdad83fcd5638ef783a53709d3899
+          path: sdk
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libegl-dev
+      - id: qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+        with:
+          version: '6.8.3'
+          host: linux
+          arch: linux_gcc_64
+          cache: false
+      - id: bundle
+        env:
+          QT_ROOT: ${{ steps.qt.outputs.qt-root-dir }}
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          cmake -S sdk -B sdk-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/sdk-install" -DBUILD_TESTING=OFF
+          cmake --build sdk-build --target install --parallel 2
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$PWD/sdk-install;$QT_ROOT" -DBUILD_TESTING=ON
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+          python3 tools/voices.py "$PWD/sdk-install/bin/ayplug" "$PWD/build/Adagio.ayplug" "$PWD/sdk-build/examples/Trim.ayplug"
+          python3 tools/pack.py build/Adagio.ayplug dist
+          # Freeze the interpretation against the approved public Linux sound.
+          curl -fsSL --retry 2 -o baseline.zip 'https://github.com/Nyan33/ayaori-adagio/releases/download/v1.0.0/Adagio-1.0.0-linux-x86_64.zip'
+          echo '694673fecad6b13ae2445a4f67f915392b1321344ad63de049a58eed713f554f  baseline.zip' | sha256sum --check
+          python3 -m zipfile -e baseline.zip baseline
+          cat > proof-score.txt <<'EOF'
+          110400
+          n 12000 1 43 .26
+          n 17600 2 62 .54
+          p 19000 5108 .46 0
+          r 29300 1 0 0
+          n 30900 3 71 .81
+          r 38600 2 0 0
+          p 48000 5108 1 0
+          r 53000 3 0 0
+          p 68400 5108 0 0
+          EOF
+          build/tests/adagio_audio baseline/Adagio.ayplug/Adagio.so proof-score.txt before.f32
+          build/tests/adagio_audio build/Adagio.ayplug/Adagio.so proof-score.txt after.f32
+          cmp before.f32 after.f32
+          echo 'Public v1.0.0 and proposed release render bit-identical approved sound'
+          version=$(jq -er .version build/Adagio.ayplug/manifest.json)
+          [[ "$version" =~ ^(0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})$ ]]
+          if [ "$GITHUB_EVENT_NAME" = push ]; then test "$(cat release-version.txt)" = "$version"; fi
+          archive="Adagio-$version-linux-x86_64.zip"
+          # Normalize ZIP metadata so verified drafts can be resumed byte-for-byte.
+          python3 - "$archive" <<'PY'
+          from pathlib import Path
+          import stat, sys, zipfile
+          dest=Path('dist')/sys.argv[1]
+          temp=dest.with_suffix('.tmp')
+          with zipfile.ZipFile(dest) as src,zipfile.ZipFile(temp,'x',zipfile.ZIP_STORED) as out:
+              assert src.testzip() is None
+              for name in sorted(src.namelist()):
+                  item=zipfile.ZipInfo(name,date_time=(2026,1,1,0,0,0));item.create_system=3
+                  item.external_attr=(stat.S_IFREG | (0o755 if name.endswith('.so') else 0o644))<<16
+                  out.writestr(item,src.read(name),compress_type=zipfile.ZIP_STORED)
+          temp.replace(dest)
+          PY
+          (cd dist; sha256sum "$archive" > "$archive.sha256")
+          printf 'version=%s\ndigest=%s\n' "$version" "$(cut -d' ' -f1 "dist/$archive.sha256")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: adagio-linux-verified
+          overwrite: true
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+  windows-build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Nyan33/ayaori-plugin-sdk
+          ref: 12a94ca7a45fdad83fcd5638ef783a53709d3899
+          path: sdk
+          persist-credentials: false
+      - id: qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: false
+      - shell: pwsh
+        env:
+          QT_ROOT: ${{ steps.qt.outputs.qt-root-dir }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -S sdk -B sdk-build -G 'Visual Studio 17 2022' -A x64 "-DCMAKE_INSTALL_PREFIX=$PWD/sdk-install" -DBUILD_TESTING=OFF
+          cmake --build sdk-build --config Release --target install --parallel 2
+          cmake -S . -B build -G 'Visual Studio 17 2022' -A x64 "-DCMAKE_PREFIX_PATH=$PWD/sdk-install;$env:QT_ROOT" -DBUILD_TESTING=ON
+          cmake --build build --config Release --parallel 2
+          ctest --test-dir build -C Release --output-on-failure
+          # Use a canonical local work-drive folder, never the default C: short path.
+          $testTemp = (New-Item -ItemType Directory -Force "$PWD/build/preset-fixtures").FullName
+          $env:TMP = $testTemp
+          $env:TEMP = $testTemp
+          $env:TMPDIR = $testTemp
+          python tools/voices.py "$PWD/sdk-install/bin/ayplug.exe" "$PWD/build/Release/Adagio.ayplug" "$PWD/sdk-build/examples/Release/Trim.ayplug"
+          python tools/pack.py build/Release/Adagio.ayplug dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: adagio-windows-tested
+          path: dist/
+          if-no-files-found: error
+  windows-in-studio:
+    name: Native Qt MSVC editor and WAV in released Studio 1.0.4
+    runs-on: windows-2022
+    timeout-minutes: 10
+    needs: windows-build
+    outputs:
+      digest: ${{ steps.pins.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: adagio-windows-tested
+          path: qa-input
+      - id: pins
+        name: Verify the exact packaged candidate and immutable Studio release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $packs = @(Get-ChildItem qa-input -File -Filter 'Adagio-*-windows-x86_64.zip')
+          if ($packs.Length -ne 1 -or $packs[0].Name -notmatch '^Adagio-([0-9]+\.[0-9]+\.[0-9]+)-windows-x86_64\.zip$') { throw 'Unexpected package file' }
+          $version = $Matches[1]
+          $pluginZip = "qa-input/Adagio-$version-windows-x86_64.zip"
+          $studioZip = 'qa-input/AyaoriStudio-1.0.4-windows-x86_64.zip'
+          $pin = (Get-FileHash $pluginZip).Hash.ToLowerInvariant()
+          "digest=$pin" | Add-Content $env:GITHUB_OUTPUT
+          Write-Host "Candidate Windows ZIP SHA-256 $pin"
+          Invoke-WebRequest 'https://github.com/Nyan33/ayaori/releases/download/v1.0.4/AyaoriStudio-1.0.4-windows-x86_64.zip' -OutFile $studioZip
+          if ((Get-FileHash $studioZip).Hash -ne '11ddc8d4f200daeb99b3de747d9c222e313cc2803ae7f75b6a70c55ea3d9a9a2') { throw 'Studio SHA-256 mismatch' }
+          Expand-Archive $pluginZip -DestinationPath qa-input/plugin
+          Expand-Archive $studioZip -DestinationPath qa-input/studio
+          $pkg = (Resolve-Path 'qa-input/plugin/Adagio.ayplug').Path.Replace([char]92, [char]47)
+          $m = Get-Content "$pkg/manifest.json" -Raw | ConvertFrom-Json
+          $ed = Get-Content "$pkg/editor.json" -Raw | ConvertFrom-Json
+          if ($m.id -ne 'org.ayaori.adagio' -or $m.version -ne $version -or $m.target -ne 'windows-x86_64' -or $m.abi -ne 2 -or $ed.abi -ne 1 -or $ed.backend -ne 'qt6-widgets' -or $ed.id -ne $m.id -or $m.module -ne 'Adagio.dll' -or $ed.module -ne 'AdagioEditor.dll' -or $ed.processorSha256 -ne $m.sha256) { throw 'Unexpected manifest or editor ABI' }
+          if ((Get-FileHash "$pkg/Adagio.dll").Hash -ne $m.sha256 -or (Get-FileHash "$pkg/AdagioEditor.dll").Hash -ne $ed.sha256) { throw 'Runtime SHA-256 mismatch' }
+          if ((Get-ChildItem "$pkg/Presets" -Filter '*.aypreset').Count -ne 6) { throw 'Factory inventory mismatch' }
+          $exe = @(Get-ChildItem qa-input/studio -Recurse -Filter AyaoriStudio.exe -File)
+          if ($exe.Length -ne 1) { throw 'Ambiguous Studio runtime' }
+          "ADAGIO_PACKAGE=$pkg", "ADAGIO_STUDIO=$($exe[0].FullName)" | Add-Content $env:GITHUB_ENV
+          Write-Host "Verified Windows $version DSP SHA-256 $($m.sha256), editor SHA-256 $($ed.sha256)."
+      - name: Exercise actual native window and export a nonzero WAV
+        shell: powershell
+        run: ./tools/windows-studio-ui.ps1 -Studio $env:ADAGIO_STUDIO -Bundle $env:ADAGIO_PACKAGE -Output qa-evidence
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: Adagio-native-Windows-Studio-proof
+          path: qa-evidence/
+          if-no-files-found: warn
+
+  publish:
+    if: github.repository == 'Nyan33/ayaori-adagio' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [linux, windows-in-studio]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: adagio-linux-verified
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: adagio-windows-tested
+      - name: Tag and publish the verified Linux and Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.linux.outputs.version }}
+          EXPECTED: ${{ needs.linux.outputs.digest }}
+          WINDOWS_VERIFIED: ${{ needs.windows-in-studio.outputs.digest }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          asset="Adagio-$VERSION-linux-x86_64.zip"
+          windows="Adagio-$VERSION-windows-x86_64.zip"
+          match="<!-- adagio-release $tag $GITHUB_SHA -->"
+          R=repos/Nyan33/ayaori-adagio
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})$ && "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          sha256sum --check "$asset.sha256"
+          test "$(sha256sum "$asset" | cut -d' ' -f1)" = "$EXPECTED"
+          [[ "$WINDOWS_VERIFIED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "$windows" | cut -d' ' -f1)" = "$WINDOWS_VERIFIED"
+          sha256sum "$asset" "$windows" > SHA256SUMS.txt
+          mkdir state
+          git ls-remote --tags "https://github.com/Nyan33/ayaori-adagio.git" "refs/tags/$tag" > state/ref
+          if [ -s state/ref ]; then test "$(cut -f1 state/ref)" = "$GITHUB_SHA"; fi
+          gh api --paginate --slurp "$R/releases" > state/releases.json
+          records=$(jq -c --arg t "$tag" '[.[][]|select(.tag_name==$t)]' state/releases.json)
+          count=$(jq length <<<"$records")
+          if [ "$count" = 0 ]; then
+            printf '%s\n\n%s\n' "$match" 'Verified Windows x64 (MSVC Qt in released Ayaori Studio 1.0.4) and Linux x86-64 native AyPlug builds. The sound and graphics are unchanged. Verify with SHA256SUMS.txt. Corresponding source is the source archive for this tag.' > state/body
+            gh api -X POST "$R/releases" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" -f name="Adagio $VERSION" -f "body=$(cat state/body)" -F draft=true -F prerelease=false > state/release.json
+          else
+            test "$count" = 1
+            jq '.[0]' <<<"$records" > state/release.json
+          fi
+          jq -e --arg marker "$match" --arg commit "$GITHUB_SHA" '(.body|contains($marker)) and .target_commitish==$commit and .prerelease==false' state/release.json >/dev/null
+          id=$(jq -er .id state/release.json)
+          draft=$(jq -r .draft state/release.json)
+          for file in "$asset" "$windows" SHA256SUMS.txt; do
+            pin=$(sha256sum "$file" | cut -d' ' -f1)
+            row=$(jq -c --arg n "$file" '[.assets[]|select(.name==$n)]|if length==1 then .[0] elif length==0 then null else error("Duplicate asset") end' state/release.json)
+            if [ "$row" = null ]; then
+              test "$draft" = true
+              row=$(curl --fail --silent --show-error -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' --data-binary "@$file" "https://uploads.github.com/$R/releases/$id/assets?name=$file")
+            fi
+            jq -e --arg p "sha256:$pin" --argjson n "$(stat -c %s "$file")" '.state=="uploaded" and .digest==$p and .size==$n' <<<"$row" >/dev/null
+            aid=$(jq -er .id <<<"$row")
+            gh api -H 'Accept: application/octet-stream' "$R/releases/assets/$aid" > "state/$file"
+            cmp "$file" "state/$file"
+          done
+          if [ "$draft" = true ]; then
+            gh api -X PATCH "$R/releases/$id" -F draft=false -f make_latest=true --jq .html_url
+          fi
+          gh api "$R/releases/tags/$tag" --jq '.html_url'
+          test "$(git ls-remote --tags "https://github.com/Nyan33/ayaori-adagio.git" "refs/tags/$tag" | cut -f1)" = "$GITHUB_SHA"
