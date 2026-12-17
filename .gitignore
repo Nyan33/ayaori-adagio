@@ -1,0 +1,11 @@
+/build*/
+/out/
+__pycache__/
+*.blend*
+*.wav
+*.zip
+*.tar.xz
+/dist/
+/sdk/
+/sdk-build/
+/sdk-install/

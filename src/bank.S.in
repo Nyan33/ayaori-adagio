@@ -1,0 +1,10 @@
+.section .rodata
+.balign 16
+.globl adagio_bank_data
+.hidden adagio_bank_data
+adagio_bank_data:
+.incbin "@bank@"
+.globl adagio_bank_limit
+.hidden adagio_bank_limit
+adagio_bank_limit:
+.section .note.GNU-stack,"",%progbits

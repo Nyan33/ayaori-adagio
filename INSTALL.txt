@@ -1,0 +1,19 @@
+Adagio 1.0 · Felt piano for Ayaori Studio
+-----------------------------------------
+Extract the whole Adagio.ayplug folder, including its Presets directory,
+into a local plugin folder. No external sound library is required.
+Keep CREDITS.md and LICENSE with this distribution.
+
+In Studio, add that parent folder to the plugin search paths, rescan, and
+select Adagio in the instrument picker. To open the pictured window, approve
+the matching native editor as well as the processor after verifying the build.
+With the editor disabled, the host can use its generic parameter controls.
+The Qt editor must match the host OS, CPU architecture and Qt C++ ABI.
+
+Play A0 to C8. Use the Pedal dial or automate it in Studio (click toggles,
+drag sets depth). Hold Shift while dragging for fine changes; double-click
+to restore the default. In the Studio plugin menu choose Load factory preset.
+Click nearer the tips of the white keys for a louder preview.
+
+Factory presets are read-only; save your own changes through Studio.
+This is a test build, not a VST or standalone application.
