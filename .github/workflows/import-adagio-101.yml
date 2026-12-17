@@ -1,0 +1,26 @@
+name: Apply reviewed Windows QA inputs
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/import-adagio-101.yml]
+permissions:
+  contents: write
+jobs:
+  apply-source:
+    if: github.repository == 'Nyan33/ayaori-adagio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Apply exact pre-reviewed changes without executing them
+        run: |
+          set -euo pipefail
+          echo '1fd357384fc7c1e80abdbe8ec72b573adc8cf9308fe20b255eac31139cc59a5a  adagio-release-staging.patch' | sha256sum --check
+          echo 'c777658e9d80c013c194f8bc1bf582dd3b278bfbef14ad3050f86bf66e1fa435  .github/workflows/build.yml' | sha256sum --check
+          git apply --check --index adagio-release-staging.patch
+          git apply --index adagio-release-staging.patch
+          diff -u <(printf '%s\n' CMakeLists.txt COPYRIGHT.md README.md src/piano.cpp tools/pack.py tools/windows-adagio-fixture.ayaori tools/windows-studio-ui.ps1) <(git diff --cached --name-only)
+          echo '701890050ca1b6c7ea40539b25c90b229c34cbfd52590d14656240be18c3b6ab  assets/Adagio.adg' | sha256sum --check
+          echo 'a1af0679954ec0f5baf39453f1ad815d9846186e54bbaa0320859103c1c3df5b  assets/hall.png' | sha256sum --check
+          git rm -- adagio-release-staging.patch adagio-release-workflow.txt
+          git -c user.name='Ayaori' -c user.email='build@localhost' commit -m 'Prepare Adagio 1.0.1 Windows QA; retain identical instruments and graphics'
+          git push origin HEAD:refs/heads/main
