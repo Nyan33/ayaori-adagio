@@ -330,7 +330,7 @@ int32_t process(void* raw,const AyBlockV2* b) {
 extern "C" AY_V2_EXPORT const AyPluginV2* ayaori_plugin_v2(uint32_t abi) {
     using namespace adagio;
     static const AyPluginV2 piano={AY_ABI_V2,sizeof(AyPluginV2),AY_INSTRUMENT_V2,AY_MIDI_V2|AY_GLIDE_V2,
-        0,2,Count,0,"org.ayaori.adagio","Adagio","Ayaori","1.0.0",knobs,
+        0,2,Count,0,"org.ayaori.adagio","Adagio","Ayaori",ADAGIO_VERSION,knobs,
         create,destroy,reset,process,get,set,save,load,nullptr};
     return abi==AY_ABI_V2?&piano:nullptr;
 }

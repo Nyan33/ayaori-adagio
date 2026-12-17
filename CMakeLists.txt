@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 cmake_minimum_required(VERSION 3.20)
-project(Adagio VERSION 1.0.0 LANGUAGES C CXX)
+project(Adagio VERSION 1.0.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -27,7 +27,7 @@ set_source_files_properties("${embed}" PROPERTIES OBJECT_DEPENDS "${bank}")
 ayaori_add_plugin(Adagio ID org.ayaori.adagio NAME Adagio VENDOR Ayaori
   VERSION "${PROJECT_VERSION}" ROLE instrument MIDI
   SOURCES src/piano.cpp src/bank.cpp third_party/stb_vorbis.c "${embed}")
-target_compile_definitions(Adagio PRIVATE STB_VORBIS_NO_STDIO STB_VORBIS_NO_PUSHDATA_API)
+target_compile_definitions(Adagio PRIVATE ADAGIO_VERSION="${PROJECT_VERSION}" STB_VORBIS_NO_STDIO STB_VORBIS_NO_PUSHDATA_API)
 if(MINGW)
   target_link_options(Adagio PRIVATE -s)
 endif()

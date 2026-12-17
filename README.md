@@ -6,7 +6,7 @@ A felt upright for [Ayaori Studio](https://github.com/Nyan33/ayaori). Start with
 
 ## Downloads
 
-The [1.0.0 release](https://github.com/Nyan33/ayaori-adagio/releases/tag/v1.0.0) includes a verified Linux x86-64 plugin ZIP and its checksum. There is no supported Windows download yet. Download only the plugin ZIP to install; the separately listed source archives are for building it yourself.
+Download the .ayplug ZIP for your platform from [the latest stable release](https://github.com/Nyan33/ayaori-adagio/releases/latest). Verify it against the release checksum. The source archives are separate and are only needed if you're building the plugin yourself.
 
 See [licensing and corresponding source](COPYRIGHT.md).
 
@@ -46,7 +46,7 @@ python3 tools/pack.py build/Adagio.ayplug dist
 
 Set QT_ROOT to your Qt kit. The packaged editor intentionally contains no build-directory RPATH: it runs in the host's Qt environment. For a test with a standalone Qt kit, export LD_LIBRARY_PATH="$QT_ROOT/lib:$LD_LIBRARY_PATH" and QT_PLUGIN_PATH="$QT_ROOT/plugins" before running CTest. Use a fresh output directory for each ZIP.
 
-**Windows x64:** use Visual Studio 2022 and the win64_msvc2022_64 kit of Qt 6.8.3. See [.github/workflows/build.yml](.github/workflows/build.yml) for the exact PowerShell commands. For local builds, use a work disk with adequate space for the checkout, build and temporary files. Use *Actions → Adagio native build and release → Run workflow* for a Windows MSVC/Qt preview. The preview never tags or publishes. A deliberate version bump in `release-version.txt` on `main` triggers the Linux release after native tests and checksum verification. Windows is not included in the release or setup catalog pending verification in the Studio host.
+**Windows x64:** use Visual Studio 2022 and the win64_msvc2022_64 kit of Qt 6.8.3. See [.github/workflows/build.yml](.github/workflows/build.yml) for the exact PowerShell commands. For local builds, use a work disk with adequate space for the checkout, build and temporary files. Use *Actions → Adagio native build and release → Run workflow* for a Windows MSVC/Qt preview. The preview never tags or publishes. A deliberate version bump in `release-version.txt` on `main` triggers release only after native Linux and Windows tests, including the actual Windows editor and an export in the pinned released Studio. Preview runs publish no tag or release.
 
 ## Verification
 

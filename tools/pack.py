@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Package reviewed native outputs and installed factory data, not a source tree."""
-import hashlib, json, pathlib, sys, zipfile
+import hashlib, json, pathlib, re, sys, zipfile
 from voices import voices
 P=pathlib.Path
 root=P(__file__).resolve().parents[1]
@@ -13,7 +13,7 @@ def package(pkg,output):
     editor=json.loads((pkg/'editor.json').read_text('utf-8'))
     require(manifest['id']==editor['id']=='org.ayaori.adagio','Wrong plugin')
     require(manifest['abi']==2 and editor['abi']==1 and editor['processorSha256']==manifest['sha256'],'Mismatched editor')
-    require(manifest['version']=='1.0.0' and manifest['role']=='instrument','Unexpected version or role')
+    require(re.fullmatch(r'(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}',manifest['version']) and manifest['role']=='instrument','Unexpected version or role')
     ext={'linux-x86_64':'.so','windows-x86_64':'.dll'}[manifest['target']]
     files=[pkg/'manifest.json',pkg/'editor.json']
     for stem,record in [('Adagio',manifest),('AdagioEditor',editor)]:
