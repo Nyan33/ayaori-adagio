@@ -27,12 +27,14 @@ def package(pkg,output):
                 hashlib.sha256(content[:-64]).hexdigest().encode()==content[-64:],'Bad preset: '+name)
         files.append(p)
     require(not any(f.is_symlink() or not f.resolve().is_relative_to(pkg.resolve()) for f in files),'Bundle escapes package')
-    target=output/('Adagio-1.0-'+manifest['target']+'.zip')
+    target=output/('Adagio-'+manifest['version']+'-'+manifest['target']+'.zip')
     output.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(target,'x',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for p in files:z.write(p,p.relative_to(pkg.parent).as_posix())
-        for name in ('INSTALL.txt','CREDITS.md','LICENSE'):z.write(root/name,name)
+        for name in ('INSTALL.txt','CREDITS.md','COPYRIGHT.md','LICENSE','LICENSES/GPL-3.0-only.txt',
+                     'LICENSES/CC-BY-3.0.txt','LICENSES/CC-BY-SA-4.0.txt'):
+            z.write(root/name,name)
     with zipfile.ZipFile(target) as z:
-        require(z.testzip() is None and len(z.namelist())==13,'ZIP verification failed')
+        require(z.testzip() is None and len(z.namelist())==17,'ZIP verification failed')
     print(target.name,pin(target))
 if __name__=='__main__': package(P(sys.argv[1]),P(sys.argv[2]))

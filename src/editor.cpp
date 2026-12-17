@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
 // Advancing a parameter is one host transaction, not one Undo step per pixel.
 #include "parameters.h"
 #include "ayeditor.h"

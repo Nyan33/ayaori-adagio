@@ -4,6 +4,12 @@ A felt upright for [Ayaori Studio](https://github.com/Nyan33/ayaori). Start with
 
 ![Adagio's native editor, captured from the running Linux build](docs/Adagio.png)
 
+## Downloads
+
+The [1.0.0 release](https://github.com/Nyan33/ayaori-adagio/releases/tag/v1.0.0) includes a verified Linux x86-64 plugin ZIP and its checksum. There is no supported Windows download yet. Download only the plugin ZIP to install; the separately listed source archives are for building it yourself.
+
+See [licensing and corresponding source](COPYRIGHT.md).
+
 ## Playing
 
 Extract the entire **Adagio.ayplug** folder, not just its native module. Add its parent folder in Studio's plugin preferences, rescan, and choose **Adagio** in the instrument picker. Approve both the processor and matching native editor for the illustrated window. Without editor approval, use Studio's generic controls. Only install a build you trust.

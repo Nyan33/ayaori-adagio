@@ -2,7 +2,7 @@ Adagio 1.0 · Felt piano for Ayaori Studio
 -----------------------------------------
 Extract the whole Adagio.ayplug folder, including its Presets directory,
 into a local plugin folder. No external sound library is required.
-Keep CREDITS.md and LICENSE with this distribution.
+Keep CREDITS.md, COPYRIGHT.md, LICENSE and LICENSES with this distribution.
 
 In Studio, add that parent folder to the plugin search paths, rescan, and
 select Adagio in the instrument picker. To open the pictured window, approve
@@ -16,4 +16,4 @@ to restore the default. In the Studio plugin menu choose Load factory preset.
 Click nearer the tips of the white keys for a louder preview.
 
 Factory presets are read-only; save your own changes through Studio.
-This is a test build, not a VST or standalone application.
+This is a native Ayaori plugin, not a VST or standalone application.

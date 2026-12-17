@@ -1,5 +1,7 @@
 # Adagio · sound & software credits
 
+See [COPYRIGHT.md](COPYRIGHT.md) for the corresponding source and artwork license.
+
 **Piano.** [Fuchs & Möhr Felt Piano](https://www.polyphone.io/en/soundfonts/pianos/683-fuchs-mohr-felt-piano)
 by **Tom Guder**. The author released the [three stereo WAV layers into the public domain](https://www.polyphone.io/en/forum/your-creations/850-acoustic-felt-piano-upright-fuchs-moehr).
 [Source archive](https://drive.google.com/file/d/1XbIZgTdKoR2KxIyKM-CkEweS3HI4ieHu/view).
