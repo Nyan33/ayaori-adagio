@@ -1,0 +1,48 @@
+name: Initial Adagio source import
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'Nyan33/ayaori-adagio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Import the reviewed source only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id="$(gh api repos/Nyan33/ayaori-adagio/releases --jq '[.[] | select(.draft) | .assets[] | select(.name=="Adagio-source-33feef4.zip" and .size==34452377)] | if length==1 then .[0].id else error("Expected one reviewed draft asset") end')"
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api -H 'Accept: application/octet-stream' "repos/Nyan33/ayaori-adagio/releases/assets/$id" > "$RUNNER_TEMP/adagio.zip"
+          echo "96d96f9662f1e45c082a000a0fd355fcc800a3c8865b341ba224ad10c047eda3  $RUNNER_TEMP/adagio.zip" | sha256sum --check
+          python3 - <<'PY'
+          import hashlib, os, re, stat, zipfile
+          from pathlib import Path
+          prefixes=("assets/","docs/","Presets/","src/","tests/","third_party/","tools/")
+          top={".gitattributes",".gitignore","CMakeLists.txt","CREDITS.md","INSTALL.txt","LICENSE","README.md"}
+          with zipfile.ZipFile(Path(os.environ["RUNNER_TEMP"])/"adagio.zip") as archive:
+              names=set()
+              for item in archive.infolist():
+                  if item.is_dir():
+                      continue
+                  prefix="Adagio-voicing-preview/"
+                  assert item.filename.startswith(prefix)
+                  name=item.filename[len(prefix):]
+                  assert re.fullmatch(r"[a-zA-Z0-9_. /-]+",name)
+                  assert all(part not in ("",".","..") for part in name.split("/"))
+                  assert name not in names and not stat.S_ISLNK(item.external_attr >> 16)
+                  names.add(name)
+                  if name == ".github/workflows/build.yml":
+                      continue
+                  assert (name in top or name.startswith(prefixes)) and not name.endswith((".blend",".exe",".so",".dll",".zip"))
+                  path=Path(name)
+                  assert not path.is_symlink() and path.resolve().is_relative_to(Path.cwd())
+                  path.parent.mkdir(parents=True,exist_ok=True)
+                  path.write_bytes(archive.read(item))
+              assert hashlib.sha256(Path("assets/Adagio.adg").read_bytes()).hexdigest()=="701890050ca1b6c7ea40539b25c90b229c34cbfd52590d14656240be18c3b6ab"
+          PY
+          git add -- .gitattributes .gitignore CMakeLists.txt CREDITS.md INSTALL.txt LICENSE README.md assets docs Presets src tests third_party tools
+          git -c user.name="Ayaori" -c user.email="build@localhost" commit -m "Import reviewed Adagio 33feef4 source and assets"
+          git push origin HEAD:refs/heads/main
